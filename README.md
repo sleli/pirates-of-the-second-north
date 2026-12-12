@@ -1,11 +1,16 @@
 # Pirates of the Second North
+
+Sopravvivi al naufragio e riparti da Cala Guscio. Una carta strappata e una bussola a due aghi sono le uniche tracce di tuo padre. Costruisci una zattera e affronta i kraken per raggiungere il porto dove ha lasciato la sua firma.
+
+**[Scopri il progetto illustrato](design/GAME_DESIGN.md)** · Storia, mappa delle cinque isole, prima traversata e sviluppi previsti.
+
 ### Prima traversata · Prototipo locale 0.3
 
 Apri [Pirates of the Second North - 0.3.rbxl](Pirates%20of%20the%20Second%20North%20-%200.3.rbxl) in Roblox Studio. Seleziona **Test** e premi **Play** oppure **F5**. Il file contiene la scena e gli script. Non servono plugin. Se usi **Run** anziché **Test** vedrai soltanto l'ambiente.
 
 ## La prima partita
 
-La tua ciurma ti ha abbandonato. Della scialuppa restano solo alcune assi e un drappo rosso. Hai ancora la carta di tuo padre. Cerca il primo dei tre frammenti.
+La tua ciurma ti ha abbandonato in mare. Della scialuppa restano solo alcune assi e un drappo rosso. Hai ancora la carta di tuo padre. Cerca il primo dei tre frammenti.
 
 1. Muoviti con **W A S D**. Ruota la visuale trascinando con il tasto destro. Segui il punto dorato e premi **E** vicino ai tronchi e alle piante dai fiori rossi. Puoi anche premere il pulsante che compare sullo schermo. Ogni fascio dà 4 legni, ogni pianta 2 fibre. Quello che raccogli scompare e ricompare dopo 30 secondi. Ogni giocatore ha la propria disponibilità.
 2. Servono in tutto **12 legni e 6 fibre**. Con 4 e 2 costruisci il riparo sulla pedana, dietro il relitto. Con 8 e 4 costruisci la zattera in fondo al molo. Puoi cambiare l’ordine. Presso il riparo puoi depositare e ritirare le scorte.

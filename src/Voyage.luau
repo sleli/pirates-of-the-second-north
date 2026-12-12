@@ -2,7 +2,7 @@
 local V = {}
 V.docks = {
     Cala = {x=0, z=-76, name="Cala Guscio", cx=0, cz=10},
-    Porto = {x=330, z=-644, name="Portorame", cx=330, cz=-730},
+    Porto = {x=570, z=-1164, name="Portorame", cx=570, cz=-1250},
 }
 V.regrow=30
 V.breath=12
@@ -12,6 +12,25 @@ function V.air(seconds,wet,dt)
 end
 V.cost = {Shelter={4,2}, Raft={8,4}}
 local fields = {"Wood","Fiber","Shelter","Compass","Raft","Chest","Fragment","Stored","HomeWood","HomeFiber"}
+-- One digit per permanent hull ID. 0 = sunk, 1..3 = Cala, 4..6 = Porto.
+-- The compact string can travel through attributes, DataStore and the Studio diary.
+function V.ship(fleet,id)
+    if type(id)~="number" or id%1~=0 or id<1 or id>#fleet then return end
+    local n=tonumber(fleet:sub(id,id))
+    if n and n>0 then return n>3 and "Porto" or "Cala",(n-1)%3+1 end
+end
+function V.moored(fleet,port)
+    local ids={}
+    for i=1,#fleet do
+        if V.ship(fleet,i)==port then table.insert(ids,i) end
+    end
+    return ids
+end
+function V.updateShip(s,id,port,hp)
+    local digit=hp==0 and 0 or hp+(port=="Porto" and 3 or 0)
+    s.Fleet=(s.Fleet:sub(1,id-1)..digit..s.Fleet:sub(id+1)):gsub("0+$","")
+    s.Raft=#s.Fleet>0 and 1 or 0
+end
 function V.new(raw)
     local s={}
     for i,k in ipairs(fields) do
@@ -19,23 +38,29 @@ function V.new(raw)
         local limit=(i<=2 or i>=9) and 99 or 1
         s[k]=type(v)=="number" and math.clamp(math.floor(v),0,limit) or 0
     end
+    local fleet=raw and raw.Fleet
+    s.Fleet=type(fleet)=="string" and fleet:match("^[0-6]*$") or (s.Raft==1 and "3" or "")
+    s.Fleet=s.Fleet:gsub("0+$","")
+    s.Raft=#s.Fleet>0 and 1 or 0
     return s
 end
 
--- Portable checkpoint for unpublished Studio sessions only.
-function V.encode(s)
-    local parts={"SN1"}
+-- Portable checkpoint for unpublished Studio sessions only. Read 0.2 diaries too.
+function V.encode(s,legacy)
+    local parts={legacy and "SN1" or "SN2"}
     for _,k in ipairs(fields) do table.insert(parts,tostring(s[k])) end
+    if not legacy then table.insert(parts,s.Fleet) end
     return table.concat(parts,"-")
 end
 function V.decode(code)
-    if type(code)~="string" or #code>50 then return end
+    if type(code)~="string" or #code>4096 then return end
     local parts=string.split(code,"-")
-    if #parts~=#fields+1 or parts[1]~="SN1" then return end
-    local s={}
+    local legacy=parts[1]=="SN1"
+    if not legacy and parts[1]~="SN2" or #parts~=#fields+(legacy and 1 or 2) then return end
+    local s={Fleet=parts[#fields+2]}
     for i,k in ipairs(fields) do s[k]=tonumber(parts[i+1]) end
     s=V.new(s)
-    if V.encode(s)~=code or s.Fragment>s.Chest or s.Stored>s.Fragment or s.Stored>s.Shelter then return end
+    if V.encode(s,legacy)~=code or s.Fragment>s.Chest or s.Stored>s.Fragment or s.Stored>s.Shelter then return end
     return s
 end
 
@@ -47,15 +72,20 @@ function V.act(s,action)
         s[action]+=added
         return true,"+"..added..(action=="Wood" and " legno" or " fibre")
     elseif V.cost[action] then
-        if s[action]==1 then return false,"Già costruito." end
+        if action=="Shelter" and s.Shelter==1 then return false,"Già costruito." end
         local w,f=unpack(V.cost[action])
         if s.Wood<w or s.Fiber<f then
             return false,string.format("Ti mancano %d legni e %d fibre.",math.max(0,w-s.Wood),math.max(0,f-s.Fiber))
         end
         s.Wood-=w
         s.Fiber-=f
-        s[action]=1
-        return true,action=="Raft" and "Zattera pronta. Sali dal molo." or "Riparo pronto. Rinascerai qui."
+        if action=="Raft" then
+            local id=s.Fleet:find("0") or #s.Fleet+1
+            V.updateShip(s,id,"Cala",3)
+            return true,"Zattera "..id.." ormeggiata  •  −8 legni, −4 fibre",id
+        end
+        s.Shelter=1
+        return true,"Riparo pronto. Rinascerai qui."
     elseif action=="Compass" and s.Compass==0 then
         s.Compass=1
         return true,"Bussola di papà • Apri la carta e scegli la rotta."
@@ -136,7 +166,49 @@ function V.step(b,dt)
         end
     end
     if V.distance(x,z,b.origin)>22 then b.left=true end
-    b.x=math.clamp(x,-355,650)
-    b.z=math.clamp(z,-990,260)
+    b.x=math.clamp(x,-535,950)
+    b.z=math.clamp(z,-1510,260)
+end
+
+-- Each crew faces its own two guardians. Time and damage are server-owned.
+V.guardians={}
+for i,f in ipairs({.34,.66}) do
+    local a,b=V.docks.Cala,V.docks.Porto
+    V.guardians[i]={x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f}
+end
+V.warning=190
+V.reach=125
+V.danger=82
+V.windup=4
+V.recharge=1
+function V.encounter(b,now)
+    for i,g in ipairs(V.guardians) do
+        local d=math.sqrt((g.x-b.x)^2+(g.z-b.z)^2)
+        if b.life[i]>0 and d<=V.warning then
+            b.enemy=i
+            if d<=V.danger then
+                b.strike=b.strike or now+V.windup
+                if now>=b.strike then
+                    b.strike=now+V.windup
+                    b.hull-=1
+                    return true
+                end
+            else b.strike=nil end
+            return false
+        end
+    end
+    b.enemy=nil
+    b.strike=nil
+    return false
+end
+function V.pulse(b,now)
+    local i=b.enemy
+    if not i or now<(b.ready or 0) then return false end
+    local g=V.guardians[i]
+    if (b.x-g.x)^2+(b.z-g.z)^2>V.reach^2 then return false end
+    b.ready=now+V.recharge
+    b.life[i]-=1
+    if b.life[i]==0 then b.enemy=nil; b.strike=nil end
+    return true
 end
 return V

@@ -57,7 +57,7 @@ local function glow(cf,size,color,range)
 end
 local function lamp(x,y,z)
     local cf=T(x,y,z)
-    part("Lanterna",V(1.3,.35,1.3),cf,dark,"Wood")
+    part("Lanterna",V(1.3,.35,1.3),cf,dark,"Wood",group.Name~="Raft")
     glow(cf*T(0,.82,0),V(.92,1.35,.92),"ffce74",11)
     part("Tetto",V(1.45,.38,1.45),cf*T(0,1.6,0),dark,"Metal")
     for _,q in ipairs({-.48,.48}) do part("Ottone",V(.14,1.5,.14),cf*T(q,.8,.47),gold,"Metal") end
@@ -113,6 +113,9 @@ local function chest(cf)
     glow(cf*T(0,1.7,1.38),V(.76,.85,.16),gold,7)
 end
 local function shore(x,z)
+    -- Submerged sand shelves fade into deeper water outside the surf.
+    disc("Bassofondo",T(x,-5.4,z),92,2,"518e95","Sand",false)
+    disc("Banco di sabbia",T(x,-3.3,z),78,1.8,"92bdac","Sand",false)
     for i,t in ipairs({{69,-3,6,"ddb77b"},{65,.38,1.35,"ebc88e"},{61,1.48,1,"f2d89e"},{56,2.43,.95,"f6dda4"},{50,3.33,.94,"f5d69c"}}) do
         disc("Spiaggia"..i,T(x,t[2],z),t[1],t[3],t[4],"Sand",true)
     end
@@ -139,8 +142,8 @@ local function pier(x,z,sign)
 end
 make(w,"Folder","Interactions")
 group=w
-local preview=part("SeaPreview",V(2400,12,2400),T(0,-6,-360),"168ea4","Glass")
-preview.Reflectance=.12
+local preview=part("SeaPreview",V(2400,12,2400),T(160,-6,-640),"0a3552","Glass")
+preview.Reflectance=.24
 local cam=make(w,"Camera","Camera",{CFrame=CF.lookAt(V(2,12,32),V(3,6,-34)),Focus=T(0,5,0),FieldOfView=70})
 w.CurrentCamera=cam
 group=make(w,"Folder","Cala Guscio")
@@ -403,7 +406,7 @@ node("Chest",152.5,3.8,-271)
 group=town
 for i=1,7 do part("Gradino",V(5,.4,1.55),T(154,3.7-i*.47,-277+i*1.4),plank,"Wood",true) end
 -- Distant landmarks outside the first playable sea.
-offset=T(-310,0,-396)
+offset=T(-518,0,-825)
 group=make(w,"Folder","Denti di Sale")
 for i=-1,1 do
     local x,z=-247+i*38,-312-22*math.abs(i)
@@ -415,6 +418,44 @@ for i=-1,1 do
 end
 -- Raft template faces -Z. Origin is the waterline.
 offset=T()
+-- A crest of luminous spots and articulated arms break the surface as the ship nears.
+group=make(rs,"Model","Kraken")
+local kraken=group
+local pivot=part("Tide",V(1,1,1),T(),"114566")
+pivot.Transparency=1
+kraken.PrimaryPart=pivot
+for i=0,9 do
+    local h=math.sin(i*pi/11)
+    local radius=6+2.6*h-math.max(0,i-5)*1.13
+    disc("Mantello",T(0,1.45*i,-i*.34),radius,1.8,i<3 and "352048" or (i<7 and "593468" or "844369"))
+end
+disc("Corona",T(0,14.4,-3.4),2.1,1.4,"a75678")
+for _,dir in ipairs({-1,1}) do
+    local face=T(dir*3.6,6.6,5.8)*A(0,dir*.44,dir*.25)
+    part("Orbita",V(4.4,4.2,2.4),face,"291c3b",nil,false,"Ball")
+    part("Occhio",V(3.6,3.2,1.8),face*T(0,0,.68),"ff993f","Neon",false,"Ball")
+    part("Iride",V(.72,2.6,.6),face*T(0,0,1.53),"2d193b",nil,false,"Ball")
+    part("Sopracciglio",V(5,.9,2.3),face*T(0,1.55,.55),"963e60")
+    for j=0,4 do
+        part("Perla",V(.86,.64,.92),T(dir*(5.6-j*.81),8.6+j,4.13-j*1.14),"59e4dc","Neon",false,"Ball")
+    end
+    for i=1,3 do
+        group=make(kraken,"Model","Braccio")
+        local base=T(dir*(5+i*3),-.7,11-i*5)*A(0,dir*(i-2)*.4,0)
+        local peg=part("Perno",V(.4,.4,.4),base,"40274d")
+        group.PrimaryPart=peg
+        group:SetAttribute("Side",dir)
+        group:SetAttribute("Index",i)
+        local tip=base
+        for j=1,10 do
+            local d=4.4-.33*j
+            tip=tip*A(0,0,dir*(j==1 and -.82 or .245))
+            part("Spira",V(d,2.36,d),tip*T(0,1,0),j<6 and "65346c" or "a74969")
+            part("Ventosa",V(d*.54,1,d*.4),tip*T(0,1,d*.47),"ffc395",nil,false,"Ball")
+            tip=tip*T(0,1.85,0)
+        end
+    end
+end
 group=make(rs,"Model","Raft")
 local root=part("Keel",V(1,1,1),T(),wood)
 root.Transparency=1

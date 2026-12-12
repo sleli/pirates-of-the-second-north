@@ -48,7 +48,7 @@ if mode=="test" then
     source(sp,"LocalScript","FirstMate","tests/FirstMate.client.luau")
 end
 local bytes=r.serializePlace(game)
-local out=mode=="test" and ".tools/trial.rbxl" or "Pirates of the Second North - 0.2.rbxl"
+local out=mode=="test" and ".tools/trial.rbxl" or "Pirates of the Second North - 0.3.rbxl"
 local check=r.deserializePlace(bytes)
 assert(check:GetService("Workspace"):FindFirstChild("Cala Guscio"))
 assert(check:GetService("StarterPlayer").StarterPlayerScripts.Logbook.Source==fs.readFile("src/Logbook.client.luau"))

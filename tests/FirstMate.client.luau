@@ -14,6 +14,17 @@ local function run()
     local function attr(k,val,timeout)
         expect(function() return p:GetAttribute(k)==val end,k.." expected "..tostring(val).." got "..tostring(p:GetAttribute(k)),timeout)
     end
+    local function cross(port)
+        event:FireServer("Pilot",port)
+        expect(function()
+            if p:GetAttribute("Enemy") then event:FireServer("Pulse") end
+            return p:GetAttribute("Harbor")==port
+        end,"crossing to "..port,105)
+        attr("Afloat",false)
+        attr("Hull",3)
+        attr("Life1",0); attr("Life2",0)
+        task.wait(.25)
+    end
     local function use(key)
         test:FireServer("Go",key)
         local n=workspace.Interactions[key]
@@ -69,7 +80,7 @@ local function run()
     local start=p.Character.HumanoidRootPart.Position
     for _=1,5 do event:FireServer("Drive",1,-.4);task.wait(.12) end
     expect(function() return (start-p.Character.HumanoidRootPart.Position).Magnitude>4 end,"manual steering")
-    local raft=workspace:WaitForChild("Raft_"..p.UserId,3)
+    local raft=workspace:WaitForChild("Raft_"..p.UserId.."_1",3)
     local function oarPos() return raft.Keel.CFrame:ToObjectSpace(raft.Port:GetPivot()) end
     local frame=oarPos()
     task.wait(.18)
@@ -77,8 +88,8 @@ local function run()
     event:FireServer("Rescue")
     attr("Afloat",false)
     use("DockCala");attr("Afloat",true)
-    event:FireServer("Pilot","Porto")
-    attr("Harbor","Porto",60);attr("Afloat",false)
+    cross("Porto")
+    assert(raft.Parent==workspace and raft:GetAttribute("Moored")=="Porto","missing moored boat")
     attr("Air",120)
     assert(res:FindFirstChild("Wood1") and res:FindFirstChild("Fiber1"),"regrowth")
     local head=workspace.Portorame.Ada.Testa
@@ -88,8 +99,8 @@ local function run()
     use("Ada");attr("Fragment",1)
     use("Ada");attr("Fragment",1)
     use("DockPorto");attr("Afloat",true)
-    event:FireServer("Pilot","Cala")
-    attr("Harbor","Cala",60);attr("Afloat",false)
+    cross("Cala")
+    assert(raft.Parent==workspace and raft:GetAttribute("Moored")=="Cala","missing returned boat")
     use("Wood4");attr("Wood",4)
     use("Shelter");attr("Stored",1);attr("HomeWood",4)
     local code=p:GetAttribute("Checkpoint")

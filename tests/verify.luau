@@ -1,6 +1,6 @@
 local fs=require("@lune/fs")
 local r=require("@lune/roblox")
-local data=r.deserializePlace(fs.readFile("Pirates of the Second North - 0.2.rbxl"))
+local data=r.deserializePlace(fs.readFile("Pirates of the Second North - 0.3.rbxl"))
 local scripts={Harbor="Harbor.server",Voyage="Voyage",Motion="Motion",Logbook="Logbook.client"}
 local count=0
 for _,o in data:GetDescendants() do
@@ -40,3 +40,16 @@ end
 local dock=w.Interactions.DockPorto.CFrame.Position
 assert(v.distance(dock.X,dock.Z,"Porto")<10)
 print("solid parts",n)
+assert((w.Interactions.DockCala.CFrame.Position-dock).Magnitude>1200)
+local rs=data:GetService("ReplicatedStorage")
+assert(rs.Raft.PrimaryPart==rs.Raft.Keel and rs.Kraken.PrimaryPart==rs.Kraken.Tide)
+local arms=0
+for _,o in rs.Kraken:GetChildren() do
+    if o:IsA("Model") then
+        assert(o.PrimaryPart and o:GetAttribute("Side") and o:GetAttribute("Index"))
+        arms+=1
+    end
+end
+assert(arms==6)
+assert(w.SeaPreview.CFrame.Position.Z==-640)
+print("PASS: docks, sea, raft and kraken")

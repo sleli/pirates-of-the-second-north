@@ -19,7 +19,7 @@ local function finish(message)
     print("[TEST]",message)
     t:EndTest(message)
 end
-task.delay(155,function() finish("TIMEOUT players="..#players:GetPlayers()) end)
+task.delay(265,function() finish("TIMEOUT players="..#players:GetPlayers()) end)
 test.OnServerEvent:Connect(function(p,cmd,id)
     if cmd=="Swim" then
         local root=p.Character.HumanoidRootPart

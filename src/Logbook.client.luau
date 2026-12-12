@@ -118,6 +118,19 @@ anchor(prompt,.5,1,0,-42)
 local use=button(prompt,"",4,4,282,46,gold,ink)
 use.Name="Use"
 local take=button(prompt,"Ritira scorte",61,-43,168,39,navy)
+local build=button(prompt,"B  +  8 legni, 4 fibre",3,-47,176,43,teal)
+local cycle=button(prompt,"Q  Cambia",183,-47,104,43,navy)
+local selected
+local function boatsAt(port)
+    return V.moored(get("Fleet") or "",port)
+end
+local function choose(port,nextBoat)
+    local list=boatsAt(port)
+    local at=selected and table.find(list,selected)
+    if not at then selected=list[1]
+    elseif nextBoat then selected=list[at%#list+1] end
+    return #list
+end
 local dot=block(screen,0,0,15,15,gold,8)
 outline(dot,ink,2)
 dot.AnchorPoint=center
@@ -129,6 +142,11 @@ anchor(keys,.5,1,0,-14)
 local pilot=button(keys,"Rotta assistita",0,0,196,45,gold,ink)
 pilot.Name="Pilot"
 local land=button(keys,"Sbarca",204,0,146,45,navy)
+local combat=block(keys,0,-52,350,48,ink,9)
+local hull=label(combat,"",5,0,180,48,16,cream,bold)
+local pulse=button(combat,"F  Impulso",186,4,160,40,teal)
+keys.Visible=false
+prompt.Visible=false
 local held={}
 local directions={{"A","Sinistra"},{"W","Avanti"},{"S","Indietro"},{"D","Destra"}}
 for i,pair in ipairs(directions) do
@@ -177,6 +195,11 @@ local function isle(x,y,name,place)
     return btn
 end
 for j=0,14 do block(chart,185+j*12,113-j*4.4,6,3,navy,2).Rotation=-20 end
+for _,x in ipairs({227,321}) do
+    local danger=block(chart,x-9,x==227 and 88 or 54,18,18,rust,9)
+    label(danger,"!",0,0,18,18,15,cream,bold)
+end
+label(chart,"!   Kraken   •   Schiva o usa F",163,144,238,25,14,ink,bold)
 local home=isle(112,114,"Cala Guscio","Cala")
 local port=isle(434,63,"Portorame","Porto")
 local hint=label(book,"",21,244,540,40,16,ink,bold,true)
@@ -200,6 +223,7 @@ local function refreshBook()
     if has("Shelter") then
         hint.Text..="  •  Covo: "..get("HomeWood").." legni, "..get("HomeFiber").." fibre"
     end
+    hint.Text..=string.format("  •  Zattere a Cala %d, a Porto %d",#boatsAt("Cala"),#boatsAt("Porto"))
     if not code:IsFocused() then code.Text=get("Checkpoint") or "" end
 end
 local function toggle()
@@ -232,8 +256,23 @@ pilot.Activated:Connect(auto)
 land.Activated:Connect(function() send("Land") end)
 local current
 local function interact()
-    if current and not shade.Visible then send("Use",current) end
+    if current and not shade.Visible then
+        local dock=current=="DockCala" or current=="DockPorto"
+        if dock and selected then send("Use",current,selected) else send("Use",current) end
+    end
 end
+local function extraBoat()
+    if current=="DockCala" and not shade.Visible then send("Build") end
+end
+local function changeBoat()
+    if current and current:sub(1,4)=="Dock" and not shade.Visible then choose(current:sub(5),true) end
+end
+local function cast()
+    if get("Afloat") and not shade.Visible then send("Pulse") end
+end
+build.Activated:Connect(extraBoat)
+cycle.Activated:Connect(changeBoat)
+pulse.Activated:Connect(cast)
 use.Activated:Connect(interact)
 take.Activated:Connect(function() send("Use","Take") end)
 Input.InputBegan:Connect(function(input,used)
@@ -242,6 +281,9 @@ Input.InputBegan:Connect(function(input,used)
     if k=="M" then toggle()
     elseif not shade.Visible and k=="E" then
         if get("Afloat") then send("Land") else interact() end
+    elseif k=="B" then extraBoat()
+    elseif k=="Q" then changeBoat()
+    elseif k=="F" then cast()
     elseif not shade.Visible and k=="R" and get("Afloat") then auto() end
 end)
 local air=adapt(block(screen,0,0,282,58,ink,12))
@@ -263,6 +305,10 @@ p:GetAttributeChangedSignal("Afloat"):Connect(refreshAir)
 local cooldown={}
 event.OnClientEvent:Connect(function(op,a)
     if op=="Message" then say(a)
+    elseif op=="Pulse" then Motion.impact(p,a)
+    elseif op=="Impact" then
+        Motion.impact(p)
+        if a>0 then say("Scafo colpito!  •  Restano "..a.." su 3") end
     elseif op=="Cooldown" then
         cooldown[a]=os.clock()+V.regrow
         Motion.collect(p,a,V.regrow)
@@ -311,11 +357,40 @@ local cooldownLabels={Wood="Raccogli 4 legni",Fiber="Raccogli 2 fibre",Compass="
     Chest="Recupera la cassa",Ada="Parla con Ada",DockPorto="Sali sulla zattera"}
 local function desc(id)
     if id=="Shelter" then return has("Shelter") and "Deposita nel covo" or "Riparo  •  4 legni, 2 fibre" end
-    if id=="DockCala" then return has("Raft") and "Sali sulla zattera" or "Zattera  •  8 legni, 4 fibre" end
+    if id=="DockCala" or id=="DockPorto" then
+        if not selected then return id=="DockCala" and "Costruisci  •  8 legni, 4 fibre" or "Nessuna zattera al molo" end
+        local _,hp=V.ship(get("Fleet"),selected)
+        return "Sali sulla n. "..selected.."  •  Scafo "..hp.."/3"
+    end
     return cooldownLabels[id]
+end
+local function atRange(index)
+    local g=V.guardians[index]
+    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    return root and (root.Position.X-g.x)^2+(root.Position.Z-g.z)^2<=V.reach^2
+end
+local function helm()
+    local i=get("Enemy")
+    local hp=get("Hull") or 3
+    hull.Text="Scafo "..hp.."/3"..(i and "   Kraken "..(get("Life"..i) or 3).."/3" or "")
+    hull.TextColor3=hp==1 and color("ff9874") or cream
+    local waitTime=(get("ReadyAt") or 0)-workspace:GetServerTimeNow()
+    local canCast=i and atRange(i)
+    pulse.Text=not i and "Nessun bersaglio" or not canCast and "Fuori portata" or
+        waitTime>0 and string.format("Ricarica  %.1f",waitTime) or "F   /   Impulso"
+    pulse.BackgroundColor3=canCast and waitTime<=0 and gold or navy
+    pulse.TextColor3=canCast and waitTime<=0 and ink or mint
 end
 local function objective(atSea,atPort)
     if atSea then
+        local enemy=get("Enemy")
+        if enemy then
+            local strike=get("Strike")
+            if strike then
+                return ("Colpo tra %.1f s  •  F o vira subito!"):format(math.max(0,strike-workspace:GetServerTimeNow()))
+            end
+            return atRange(enemy) and "Usa F per colpire il kraken o vira!" or "Kraken in vista! Vira o preparati a usare F."
+        end
         if not has("Compass") then return "Torna al molo per cercare la bussola." end
         if not target then return "Apri la carta e scegli la destinazione." end
         return get("Pilot") and "Rotta assistita per "..V.docks[target].name or "Allinea la forcella con la prua."
@@ -325,7 +400,9 @@ local function objective(atSea,atPort)
         if not has("Fragment") then return "Consegna la cassa ad Ada, la cartografa.","Ada" end
         return "Riporta il frammento a Cala Guscio.","DockPorto"
     end
-    if not has("Shelter") or not has("Raft") then
+    if has("Fragment") and not has("Stored") and has("Shelter") then return "Deposita il bottino nel riparo.","Shelter" end
+    local atHome=#boatsAt("Cala")>0
+    if not has("Shelter") or not atHome then
         local w=not has("Shelter") and 4 or 8
         local f=w/2
         if get("Wood")<w then return "Raccogli legno per "..(w==4 and "il riparo." or "la zattera."),"Wood" end
@@ -333,9 +410,8 @@ local function objective(atSea,atPort)
         if not has("Shelter") then return "Costruisci il riparo sulla pedana.","Shelter" end
     end
     if not has("Compass") then return "Entra nella grotta e trova la bussola.","Compass" end
-    if not has("Raft") then return "Costruisci la zattera al molo.","DockCala" end
+    if not atHome then return "Costruisci la zattera al molo.","DockCala" end
     if has("Stored") then return "Prima traversata compiuta. Sei libero di esplorare." end
-    if has("Fragment") then return "Deposita il bottino nel riparo.","Shelter" end
     if target~="Porto" then return "Apri la carta e tocca Portorame.","DockCala" end
     return "Sali sulla zattera in fondo al molo.","DockCala"
 end
@@ -354,6 +430,10 @@ local function guide(root,goal)
     prompt.Visible=current~=nil
     if current then
         local id=current:gsub("%d+$","")
+        local dock=id=="DockCala" or id=="DockPorto"
+        local count=dock and choose(id:sub(5)) or 0
+        build.Visible=id=="DockCala" and count>0
+        cycle.Visible=count>1
         use.Text=(Input.TouchEnabled and "" or "E   /   ")..desc(id)
         take.Visible=id=="Shelter" and has("Shelter")
     end
@@ -427,6 +507,7 @@ Run.RenderStepped:Connect(function(dt)
     dtUI=0
     keys.Visible=afloat==true
     if afloat then
+        helm()
         current=nil;prompt.Visible=false;mark.Visible=false;dot.Visible=false
         pilot.Text=get("Pilot") and "Ferma la zattera" or "Rotta assistita"
     end

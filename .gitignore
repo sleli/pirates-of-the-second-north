@@ -1,0 +1,5 @@
+.tools/
+.DS_Store
+*.lock
+*.rbxl.lock
+*.log
